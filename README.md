@@ -1,14 +1,19 @@
-# Project Title
+# Geotiv8
 
-A short description of your project.
+Geotiv8 AI is a playful web app where you and an AI compete to guess the real-world location of a photo. Just paste or upload an image, let the AI make its guess, then drop your own pin on the map. You’ll see distance, scores, and instant feedback — plus you can create shareable challenge links to test your friends. Artificial or game-like images are automatically rejected, keeping the experience fun and authentic.
 
 ---
 
 ## Tech Stack
 
-- …
-- …
-- …
+- TypeScript
+- Next.js
+- React.js
+- React-Lealet
+- Leaflet.js
+- Tailwind CSS
+- Gemini API (Google Gen AI)
+- Vercel
 
 ---
 
@@ -17,13 +22,13 @@ A short description of your project.
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/username/project-name.git
+   git clone https://github.com/fathirachmann/geotiv8.git
    ```
 
 2. Navigate into the project folder:
 
    ```bash
-   cd project-name
+   cd geotiv8
    ```
 
 3. Install dependencies:
@@ -42,6 +47,6 @@ A short description of your project.
 
 ## Demo / Deployment
 
-👉 [Live Demo](https://example-demo.com)
+👉 [Live Demo](https://geotiv8.vercel.app/)
 
 ---
