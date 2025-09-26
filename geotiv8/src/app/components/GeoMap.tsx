@@ -23,6 +23,7 @@ type Props = {
   userGuess?: { lat: number; lng: number } | null;
   onUserGuess?: (lat: number, lng: number) => void;
   mapHeight?: string; // e.g., '380px', '70vh'
+  mapHeightMobile?: string; // e.g., '300px', '60vh'
 };
 
 function ClickCatcher({
@@ -49,9 +50,27 @@ export default function GeoMap({
   userGuess,
   onUserGuess,
   mapHeight = "380px",
+  mapHeightMobile,
 }: Props) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  const [isSmall, setIsSmall] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 640px)");
+    const handler = (e: MediaQueryListEvent | MediaQueryList) => {
+      setIsSmall("matches" in e ? e.matches : (e as MediaQueryList).matches);
+    };
+    handler(mq);
+    mq.addEventListener?.(
+      "change",
+      handler as (e: MediaQueryListEvent) => void
+    );
+    return () =>
+      mq.removeEventListener?.(
+        "change",
+        handler as (e: MediaQueryListEvent) => void
+      );
+  }, []);
   const radiusMeters = Math.max(500, Math.round((1 - confidence) * 1200000));
 
   useEffect(() => {
@@ -94,14 +113,17 @@ export default function GeoMap({
     return null;
   }
 
+  const resolvedHeight =
+    isSmall && mapHeightMobile ? mapHeightMobile : mapHeight;
+
   return (
     <MapContainer
       center={mapCenter}
       zoom={mapZoom}
       scrollWheelZoom
-      style={{ height: mapHeight, width: "100%", borderRadius: "1rem" }}
+      style={{ height: resolvedHeight, width: "100%", borderRadius: "1rem" }}
     >
-      <SizeInvalidator deps={[mapHeight, showAiGuess]} />
+      <SizeInvalidator deps={[resolvedHeight, showAiGuess]} />
       <TileLayer
         attribution="&copy; OpenStreetMap"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

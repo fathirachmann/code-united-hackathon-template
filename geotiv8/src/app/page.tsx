@@ -155,18 +155,18 @@ export default function Home() {
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-indigo-50 to-white dark:from-slate-900 dark:to-slate-950">
-      <div className="max-w-5xl mx-auto p-6">
-        <h1 className="text-3xl font-bold tracking-tight">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-semibold tracking-tight">
           Geotiv8 — AI vs You
         </h1>
-        <p className="text-slate-600 dark:text-slate-300 mt-1">
+        <p className="text-slate-600 dark:text-slate-300 mt-2 text-sm sm:text-base">
           Paste an image URL → AI guesses → you click the map to drop your pin.
           Compare scores.
         </p>
 
         <div className="mt-6 flex gap-2 max-sm:flex-col">
           <input
-            className="flex-1 border rounded-xl px-4 py-3 bg-white dark:bg-slate-800 dark:border-slate-700"
+            className="flex-1 border rounded-xl px-4 py-3 bg-white dark:bg-slate-800 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
             placeholder="https://… (image URL)"
             value={imageUrl}
             onChange={(e) => setImageUrl(e.target.value)}
@@ -201,7 +201,7 @@ export default function Home() {
         </div>
 
         {imageUrl && (
-          <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow">
               <div className="text-sm font-medium mb-2 opacity-70">
                 Your Image
@@ -209,7 +209,7 @@ export default function Home() {
               <Image
                 src={imageUrl}
                 alt="preview"
-                className="w-full h-80 object-cover rounded-xl"
+                className="w-full h-60 sm:h-72 md:h-80 object-cover rounded-xl"
                 width={400}
                 height={320}
                 unoptimized
@@ -283,10 +283,11 @@ export default function Home() {
                       userGuess={userGuess}
                       onUserGuess={(lat, lng) => setUserGuess({ lat, lng })}
                       mapHeight={"380px"}
+                      mapHeightMobile={"300px"}
                     />
                   ) : (
                     <div
-                      style={{ height: "380px" }}
+                      style={{ height: "300px" }}
                       className="rounded-xl grid place-items-center text-slate-500"
                     >
                       Run AI Guess first
@@ -305,9 +306,9 @@ export default function Home() {
                   className="absolute inset-0 bg-black/50"
                   onClick={() => setMapModalOpen(false)}
                 />
-                <div className="absolute inset-0 p-3 sm:p-6">
+                <div className="absolute inset-0 p-2 sm:p-4 md:p-6">
                   <div className="mx-auto max-w-6xl bg-white dark:bg-slate-900 rounded-2xl shadow-xl h-full flex flex-col">
-                    <div className="flex items-center justify-between p-3 border-b dark:border-slate-700">
+                    <div className="flex items-center justify-between p-2 sm:p-3 border-b dark:border-slate-700">
                       <div className="text-sm font-medium opacity-70">
                         Full Map — click to place Your pin
                       </div>
@@ -321,7 +322,7 @@ export default function Home() {
                       </button>
                     </div>
                     <div
-                      className="flex-1 p-2"
+                      className="flex-1 p-1 sm:p-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       <GeoMap
@@ -335,6 +336,7 @@ export default function Home() {
                         userGuess={userGuess}
                         onUserGuess={(lat, lng) => setUserGuess({ lat, lng })}
                         mapHeight={"80vh"}
+                        mapHeightMobile={"70vh"}
                       />
                     </div>
                   </div>
@@ -347,20 +349,22 @@ export default function Home() {
         {err && <p className="text-red-600 mt-4">{err}</p>}
         {guess && (
           <div className="mt-6 grid gap-4 md:grid-cols-3">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow">
-              <h2 className="text-lg font-semibold">AI Guess</h2>
-              <p className="text-slate-600 dark:text-slate-300">
-                {guess.label}
-              </p>
-              <p className="text-sm opacity-75">
-                Conf: {(guess.confidence * 100).toFixed(0)}%
-              </p>
-              {guess.rationale && (
-                <p className="mt-1 text-xs opacity-70 leading-snug">
-                  Reason: {guess.rationale}
+            {userGuess && (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow">
+                <h2 className="text-lg font-semibold">AI Guess</h2>
+                <p className="text-slate-600 dark:text-slate-300">
+                  {guess.label}
                 </p>
-              )}
-            </div>
+                <p className="text-sm opacity-75">
+                  Conf: {(guess.confidence * 100).toFixed(0)}%
+                </p>
+                {guess.rationale && (
+                  <p className="mt-1 text-xs opacity-70 leading-snug">
+                    Reason: {guess.rationale}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow">
               <h2 className="text-lg font-semibold">You vs AI</h2>
               {userGuess && aiVsYou ? (
