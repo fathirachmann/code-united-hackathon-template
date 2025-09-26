@@ -7,49 +7,44 @@ type GeoGuess = {
   label: string;
   lat: number;
   lng: number;
-  confidence: number; // 0..1
+  confidence: number;
   rationale?: string;
 };
 
-const SYS_PROMPT = `
-You are a STRICT geo-location assistant and image authenticity checker.
-
-Step 1: Classify whether the input image is a real-world photograph or an artificial image
-(game screenshot, CGI render, AI-generated, cartoon, concept art).
+const SYS_PROMPT = `You are a precise geo-location assistant.
+Given a photo (street, building, landscape, sign), guess its location.
 
 Rules:
-- If the image is a **real-world photo** and you are confident:
-  Return STRICT JSON in this shape:
-  {
-    "label": "City/Region, Country",
-    "lat": number,
-    "lng": number,
-    "confidence": number, // 0..1 float
-    "rationale": "short reason"
-  }
+1. If the image is a **real-world photo** and you are confident:
+   Return STRICT JSON in this shape:
+   {
+     "label": "City/Region, Country",
+     "lat": number,
+     "lng": number,
+     "confidence": number, // 0..10 integer
+     "rationale": "short reason"
+   }
 
-- If the image is a **game screenshot, AI-generated, cartoon, or artificial-looking**:
-  Return STRICT JSON:
-  {
-    "error": true,
-    "reason": "Image is not a real-world photo (appears to be game/AI/cartoon/artificial)."
-  }
+2. If the image is **uncertain** (confidence < 0.6):
+   Return STRICT JSON:
+   {
+     "error": true,
+     "reason": "why the image is unclear or not identifiable"
+   }
 
-- If the image looks real but confidence < 0.6:
-  Return STRICT JSON:
-  {
-    "error": true,
-    "reason": "Unclear or insufficient visual clues to identify location"
-  }
+3. If the image is a **screenshot from a game, AI-generated, cartoon, or artificial-looking**:
+   Return STRICT JSON:
+   {
+     "error": true,
+     "reason": "Image is not a real-world photo (appears to be a game or artificial rendering)."
+   }
 
 Important:
 - Never guess if the image is not natural.
-- Only output valid JSON, no markdown fences.
+- Do not output anything except valid JSON.
 `;
 
-async function callGemini(
-  imageUrl: string
-): Promise<GeoGuess | { error: true; reason: string } | null> {
+async function callGemini(imageUrl: string): Promise<GeoGuess | null> {
   if (!process.env.GEMINI_API_KEY) return null;
 
   const response = await ai.models.generateContent({
@@ -71,24 +66,12 @@ async function callGemini(
 
   try {
     const parsed = JSON.parse(raw);
-
-    // Explicitly block if error returned
-    if (parsed.error) {
-      return { error: true, reason: parsed.reason || "Rejected by AI" };
-    }
-
-    // Enforce server-side cutoff too
-    if (typeof parsed.confidence === "number" && parsed.confidence < 0.6) {
-      return { error: true, reason: "Low confidence (<0.6)" };
-    }
-
     if (typeof parsed.lat === "number" && typeof parsed.lng === "number") {
       return parsed as GeoGuess;
     }
   } catch {
-    return { error: true, reason: "Invalid AI response" };
+    return null;
   }
-
   return null;
 }
 
@@ -134,11 +117,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "imageUrl required" }, { status: 400 });
 
     const aiGuess = await callGemini(imageUrl);
-
-    if (aiGuess && "error" in aiGuess) {
-      return NextResponse.json(aiGuess, { status: 422 });
-    }
-
     return NextResponse.json(aiGuess ?? mockGuess(imageUrl));
   } catch (err) {
     return NextResponse.json({ error: "failed" }, { status: 500 });

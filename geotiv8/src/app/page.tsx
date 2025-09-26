@@ -415,8 +415,7 @@ export default function Home() {
         )}
 
         <footer className="mt-10 text-xs text-slate-500">
-          Works without <code>GEMINI_API_KEY</code> (mock). Add key for real AI
-          guesses.
+          Hackathon Project by Fathirachmann
         </footer>
       </div>
     </main>
