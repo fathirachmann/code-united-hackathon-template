@@ -1,36 +1,28 @@
 "use client";
-import dynamic from "next/dynamic";
-import { useEffect } from "react";
-import { useMapEvents } from "react-leaflet";
+import { useEffect, useState } from "react";
+import {
+  MapContainer,
+  TileLayer,
+  Marker,
+  Circle,
+  Popup,
+  useMap,
+  useMapEvents,
+} from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import "@/app/leaflet.css";
-
-const MapContainer = dynamic(
-  () => import("react-leaflet").then((m) => m.MapContainer),
-  { ssr: false }
-);
-const TileLayer = dynamic(
-  () => import("react-leaflet").then((m) => m.TileLayer),
-  { ssr: false }
-);
-const Marker = dynamic(() => import("react-leaflet").then((m) => m.Marker), {
-  ssr: false,
-});
-const Circle = dynamic(() => import("react-leaflet").then((m) => m.Circle), {
-  ssr: false,
-});
-const Popup = dynamic(() => import("react-leaflet").then((m) => m.Popup), {
-  ssr: false,
-});
 
 type Props = {
   lat: number;
   lng: number;
   label: string;
   confidence: number;
+  rationale?: string;
+  showAiGuess?: boolean;
   enableUserGuess?: boolean;
   userGuess?: { lat: number; lng: number } | null;
   onUserGuess?: (lat: number, lng: number) => void;
+  mapHeight?: string; // e.g., '380px', '70vh'
 };
 
 function ClickCatcher({
@@ -51,10 +43,15 @@ export default function GeoMap({
   lng,
   label,
   confidence,
+  rationale,
+  showAiGuess,
   enableUserGuess,
   userGuess,
   onUserGuess,
+  mapHeight = "380px",
 }: Props) {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
   const radiusMeters = Math.max(500, Math.round((1 - confidence) * 1200000));
 
   useEffect(() => {
@@ -72,20 +69,61 @@ export default function GeoMap({
     })();
   }, []);
 
+  // Avoid rendering Leaflet until after mount to prevent DOM access errors
+  if (!mounted) {
+    return (
+      <div className="h-[380px] rounded-xl grid place-items-center text-slate-500">
+        Loading map…
+      </div>
+    );
+  }
+
+  // Default to a world view; only focus the AI guess after user chooses a location
+  const defaultCenter: [number, number] = [20, 0];
+  const defaultZoom = 2;
+  const mapCenter: [number, number] = showAiGuess ? [lat, lng] : defaultCenter;
+  const mapZoom = showAiGuess ? 5 : defaultZoom;
+
+  function SizeInvalidator({ deps }: { deps: unknown[] }) {
+    const map = useMap();
+    useEffect(() => {
+      const id = setTimeout(() => map.invalidateSize(), 0);
+      return () => clearTimeout(id);
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, deps);
+    return null;
+  }
+
   return (
-    <MapContainer center={[lat, lng]} zoom={5} scrollWheelZoom>
+    <MapContainer
+      center={mapCenter}
+      zoom={mapZoom}
+      scrollWheelZoom
+      style={{ height: mapHeight, width: "100%", borderRadius: "1rem" }}
+    >
+      <SizeInvalidator deps={[mapHeight, showAiGuess]} />
       <TileLayer
         attribution="&copy; OpenStreetMap"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
-      <Marker position={[lat, lng]}>
-        <Popup>
-          <b>{label}</b>
-          <br />
-          AI confidence: {(confidence * 100).toFixed(0)}%
-        </Popup>
-      </Marker>
-      <Circle center={[lat, lng]} radius={radiusMeters} />
+      {showAiGuess && (
+        <>
+          <Marker position={[lat, lng]}>
+            <Popup>
+              <b>{label}</b>
+              <br />
+              AI confidence: {(confidence * 100).toFixed(0)}%
+              {rationale && (
+                <>
+                  <br />
+                  <span className="text-xs opacity-80">{rationale}</span>
+                </>
+              )}
+            </Popup>
+          </Marker>
+          <Circle center={[lat, lng]} radius={radiusMeters} />
+        </>
+      )}
       {userGuess && (
         <Marker position={[userGuess.lat, userGuess.lng]}>
           <Popup>

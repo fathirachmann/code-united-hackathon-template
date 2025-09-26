@@ -58,6 +58,7 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [guess, setGuess] = useState<Guess | null>(null);
   const [err, setErr] = useState("");
+  const [mapModalOpen, setMapModalOpen] = useState(false);
   const [userGuess, setUserGuess] = useState<{
     lat: number;
     lng: number;
@@ -74,11 +75,20 @@ export default function Home() {
     if (img) setImageUrl(img);
     if (lat && lng) setAnswer({ lat: parseFloat(lat), lng: parseFloat(lng) });
   }, []);
+  // Close modal on Escape
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMapModalOpen(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   async function onGuess() {
     setLoading(true);
     setErr("");
     setGuess(null);
+    setUserGuess(null);
     try {
       const res = await fetch("/api/ai/geo", {
         method: "POST",
@@ -87,14 +97,18 @@ export default function Home() {
       });
       const data: unknown = await res.json();
       if (!res.ok) {
-        const msg =
-          typeof data === "object" &&
-          data !== null &&
-          "error" in data &&
-          typeof (data as { error?: unknown }).error === "string"
-            ? (data as { error: string }).error
-            : "Failed";
-        throw new Error(msg);
+        if (typeof data === "object" && data !== null) {
+          const obj = data as Record<string, unknown>;
+          // legacy shape: { error: "message" }
+          if (typeof obj.error === "string") {
+            throw new Error(String(obj.error));
+          }
+          // new shape: { error: true, reason: "message" }
+          if (obj.error === true && typeof obj.reason === "string") {
+            throw new Error(String(obj.reason));
+          }
+        }
+        throw new Error("Failed");
       }
       const json = data as Guess;
       setGuess(json);
@@ -143,7 +157,7 @@ export default function Home() {
     <main className="min-h-screen bg-gradient-to-b from-indigo-50 to-white dark:from-slate-900 dark:to-slate-950">
       <div className="max-w-5xl mx-auto p-6">
         <h1 className="text-3xl font-bold tracking-tight">
-          GeoLite AI — AI vs You
+          Geotiv8 — AI vs You
         </h1>
         <p className="text-slate-600 dark:text-slate-300 mt-1">
           Paste an image URL → AI guesses → you click the map to drop your pin.
@@ -243,25 +257,90 @@ export default function Home() {
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow">
-              <div className="text-sm font-medium mb-2 opacity-70">
-                Map — click to place <b>Your</b> pin
-              </div>
-              {guess ? (
-                <GeoMap
-                  lat={guess.lat}
-                  lng={guess.lng}
-                  label={guess.label}
-                  confidence={guess.confidence}
-                  enableUserGuess
-                  userGuess={userGuess}
-                  onUserGuess={(lat, lng) => setUserGuess({ lat, lng })}
-                />
-              ) : (
-                <div className="h-[380px] rounded-xl grid place-items-center text-slate-500">
-                  Run AI Guess first
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-sm font-medium opacity-70">
+                  Map — click to place <b>Your</b> pin
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setMapModalOpen(true)}
+                  className="text-xs px-3 py-1 rounded-lg border hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                >
+                  Open full map
+                </button>
+              </div>
+              {!mapModalOpen && (
+                <>
+                  {guess ? (
+                    <GeoMap
+                      lat={guess.lat}
+                      lng={guess.lng}
+                      label={guess.label}
+                      confidence={guess.confidence}
+                      rationale={guess.rationale}
+                      showAiGuess={!!userGuess}
+                      enableUserGuess
+                      userGuess={userGuess}
+                      onUserGuess={(lat, lng) => setUserGuess({ lat, lng })}
+                      mapHeight={"380px"}
+                    />
+                  ) : (
+                    <div
+                      style={{ height: "380px" }}
+                      className="rounded-xl grid place-items-center text-slate-500"
+                    >
+                      Run AI Guess first
+                    </div>
+                  )}
+                </>
               )}
             </div>
+            {mapModalOpen && (
+              <div
+                className="fixed inset-0 z-50"
+                role="dialog"
+                aria-modal="true"
+              >
+                <div
+                  className="absolute inset-0 bg-black/50"
+                  onClick={() => setMapModalOpen(false)}
+                />
+                <div className="absolute inset-0 p-3 sm:p-6">
+                  <div className="mx-auto max-w-6xl bg-white dark:bg-slate-900 rounded-2xl shadow-xl h-full flex flex-col">
+                    <div className="flex items-center justify-between p-3 border-b dark:border-slate-700">
+                      <div className="text-sm font-medium opacity-70">
+                        Full Map — click to place Your pin
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setMapModalOpen(false)}
+                        className="text-xs px-3 py-1 rounded-lg border hover:bg-indigo-50 dark:hover:bg-slate-800 transition"
+                        aria-label="Close full map"
+                      >
+                        Close
+                      </button>
+                    </div>
+                    <div
+                      className="flex-1 p-2"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <GeoMap
+                        lat={guess?.lat ?? 0}
+                        lng={guess?.lng ?? 0}
+                        label={guess?.label ?? ""}
+                        confidence={guess?.confidence ?? 0.9}
+                        rationale={guess?.rationale}
+                        showAiGuess={!!userGuess}
+                        enableUserGuess
+                        userGuess={userGuess}
+                        onUserGuess={(lat, lng) => setUserGuess({ lat, lng })}
+                        mapHeight={"80vh"}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -276,6 +355,11 @@ export default function Home() {
               <p className="text-sm opacity-75">
                 Conf: {(guess.confidence * 100).toFixed(0)}%
               </p>
+              {guess.rationale && (
+                <p className="mt-1 text-xs opacity-70 leading-snug">
+                  Reason: {guess.rationale}
+                </p>
+              )}
             </div>
             <div className="bg-white dark:bg-slate-900 rounded-2xl p-5 shadow">
               <h2 className="text-lg font-semibold">You vs AI</h2>
